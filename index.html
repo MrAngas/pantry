@@ -57,18 +57,21 @@ const FOODS=[
 ["rice","g",360,7,79,0.6],["buckwheat","g",340,13,71,3.4],["pasta","g",350,12,72,1.5],["oats","g",370,13,60,7],["flour","g",364,10,76,1],["bread","g",250,8,49,3],["sugar","g",400,0,100,0],
 ["potatoes","g",77,2,17,0.1],["onion","g",40,1.1,9,0.1],["garlic","g",149,6.4,33,0.5],["carrots","g",41,0.9,10,0.2],["tomatoes","g",18,0.9,3.9,0.2],["canned tomatoes","g",21,1,4,0.1],
 ["cucumber","g",15,0.7,3.6,0.1],["bell pepper","g",26,1,6,0.3],["cabbage","g",25,1.3,5.8,0.1],["beetroot","g",43,1.6,10,0.2],["banana","pcs",100,1.2,25,0.4],["apple","pcs",80,0.4,21,0.3],
-["ketchup","g",100,1.2,25,0.1],["salt","have",0,0,0,0],["black pepper","have",0,0,0,0],["paprika","have",0,0,0,0]];
+["ketchup","g",100,1.2,25,0.1],["black beans","g",91,6,16,0.4],["tortillas","g",300,8,50,7],["corn","g",80,2.5,17,1.2],["salsa","g",35,1.5,7,0.2],["lettuce","g",14,0.9,3,0.1],["avocado","pcs",240,3,13,22],["cumin","have",0,0,0,0],["chili powder","have",0,0,0,0],["salt","have",0,0,0,0],["black pepper","have",0,0,0,0],["paprika","have",0,0,0,0]];
 // ---------- Starter recipes
 const RECIPES=[
+{n:"Beef burrito bowl",s:2,i:[["minced beef",250],["rice",100],["black beans",200],["salsa",100],["corn",100],["onion",80],["sunflower oil",5],["cumin",0],["chili powder",0],["salt",0]]},
+{n:"Chicken burrito",s:2,i:[["chicken breast",300],["tortillas",120],["black beans",150],["salsa",80],["cheese",40],["lettuce",60],["sunflower oil",5],["cumin",0],["salt",0]]},
+{n:"Beef tacos",s:2,i:[["minced beef",300],["tortillas",120],["onion",60],["tomatoes",100],["lettuce",60],["cheese",40],["sour cream",40],["sunflower oil",5],["cumin",0],["paprika",0],["salt",0]]},
+{n:"Chicken, rice and beans",s:2,i:[["chicken breast",300],["rice",120],["black beans",200],["salsa",100],["onion",60],["sunflower oil",5],["cumin",0],["chili powder",0],["salt",0]]},
+{n:"Chili con carne",s:3,i:[["minced beef",300],["black beans",240],["canned tomatoes",400],["onion",120],["garlic",10],["sunflower oil",5],["cumin",0],["chili powder",0],["paprika",0],["salt",0]]},
+{n:"Chicken fajita rice",s:2,i:[["chicken breast",300],["bell pepper",200],["onion",100],["rice",100],["sunflower oil",10],["paprika",0],["cumin",0],["salt",0]]},
+{n:"Huevos rancheros",s:1,i:[["eggs",3],["tortillas",60],["salsa",100],["black beans",100],["cheese",20],["sunflower oil",5],["salt",0]]},
+{n:"Chicken avocado salad",s:1,i:[["chicken breast",200],["avocado",1],["tomatoes",150],["lettuce",60],["yogurt",30],["salt",0]]},
 {n:"Fried chicken with rice",s:2,i:[["chicken breast",300],["rice",150],["sunflower oil",10],["onion",80],["salt",0],["black pepper",0]]},
-{n:"Chicken and carrots with buckwheat",s:2,i:[["chicken breast",300],["buckwheat",160],["carrots",100],["onion",80],["sunflower oil",10],["salt",0]]},
-{n:"Cheese omelette",s:1,i:[["eggs",3],["milk",50],["cheese",30],["sunflower oil",5],["salt",0]]},
-{n:"Pasta with tomato sauce",s:2,i:[["pasta",200],["canned tomatoes",400],["onion",80],["garlic",10],["olive oil",15],["salt",0],["black pepper",0]]},
-{n:"Banana oatmeal",s:1,i:[["oats",60],["milk",200],["banana",1]]},
 {n:"Beef and potato skillet",s:3,i:[["minced beef",300],["potatoes",500],["onion",80],["sunflower oil",10],["salt",0],["black pepper",0]]},
 {n:"Cottage cheese with cucumber",s:1,i:[["cottage cheese",200],["cucumber",150],["sour cream",30],["salt",0]]},
-{n:"Chicken salad",s:1,i:[["chicken breast",200],["tomatoes",150],["cucumber",150],["olive oil",10],["salt",0]]},
-{n:"Scrambled eggs on bread",s:1,i:[["eggs",2],["bread",60],["butter",10],["salt",0]]}];
+{n:"Banana oatmeal",s:1,i:[["oats",60],["milk",200],["banana",1]]}];
 
 // ---------- State
 let S={inv:{},custom:[],log:{},goal:1800};
@@ -210,10 +213,58 @@ function vBackup(){
   '<label for="imp">Restore from backup file</label><input id="imp" type="file" accept="application/json" onchange="importData(event)">'+
   '<div class="row" style="margin-top:16px"><button class="ghost" onclick="resetAll()">Delete all data</button></div></div>';
 }
+// ---------- Weekly planner
+const BREAKFAST=new Set(["Banana oatmeal","Huevos rancheros","Cottage cheese with cucumber"]);
+function genPlan(){
+  const goal=S.goal,pg=S.pgoal,per=RECIPES.map(r=>check(r).v),ids=RECIPES.map((r,i)=>i);
+  const B=ids.filter(i=>BREAKFAST.has(RECIPES[i].n)),M=ids.filter(i=>!BREAKFAST.has(RECIPES[i].n)),used={},days=[];
+  for(let d=0;d<7;d++){
+    let best=null;
+    B.forEach(b=>M.forEach(m1=>M.forEach(m2=>{if(m2<=m1)return;[1,1.25,1.5].forEach(sc=>{
+      const k=per[b][0]+sc*(per[m1][0]+per[m2][0]),p=per[b][1]+sc*(per[m1][1]+per[m2][1]);
+      const score=Math.abs(k-goal)/50+Math.max(0,pg-p)/4+Math.max(0,p-pg-40)/6+5*((used[b]||0)+(used[m1]||0)+(used[m2]||0))+(sc>1?1:0)+Math.random();
+      if(!best||score<best.score)best={score,items:[[b,1],[m1,sc],[m2,sc]]}})})));
+    best.items.forEach(([i])=>used[i]=(used[i]||0)+1);days.push(best.items);
+  }
+  S.plan={days,t:Date.now()};flash="";save();render();
+}
+function shopping(P){
+  const sv={},need={},staple=new Set(),cook=[];
+  P.days.forEach(d=>d.forEach(([i,m])=>sv[i]=(sv[i]||0)+m));
+  Object.keys(sv).forEach(i=>{
+    const r=RECIPES[i],rm=(S.meals||[]).find(x=>x.n===r.n),bt=Math.ceil(Math.max(0,sv[i]-(rm?rm.p:0))/r.s-1e-9);
+    if(bt<=0)return;cook.push([r.n,bt]);
+    r.i.forEach(([n,a])=>{if(unitOf(n)==="have"){if(!have(n))staple.add(n)}else need[n]=(need[n]||0)+a*bt});
+  });
+  const buy=Object.keys(need).map(n=>[n,need[n]-have(n)]).filter(x=>x[1]>0.01).sort((a,b)=>a[0]<b[0]?-1:1);
+  return{buy,staple:[...staple],cook};
+}
+function copyList(){
+  const L=shopping(S.plan),t=L.buy.map(([n,a])=>n+": "+fmt(n,a)).concat(L.staple.map(n=>n+" (staple)")).join("\n");
+  try{navigator.clipboard.writeText(t);flash="Shopping list copied."}catch(e){flash="Could not copy. Select the list and copy it by hand."}render();
+}
+function vPlan(){
+  const P=S.plan;
+  let h='<h1>Week plan</h1><div class="msg" role="status" style="color:var(--pine-d)">'+esc(flash)+'</div><div class="card"><p class="meta" style="margin-top:0">Picks meals from your recipes for 7 days, aiming at '+S.goal+' kcal and '+S.pgoal+' g protein a day. Change the goals on the Today tab first if needed.</p><div class="row"><button onclick="genPlan()">'+(P?'Make a new plan':'Make a plan')+'</button></div></div>';
+  if(!P)return h;
+  let tk=0,tp=0;
+  P.days.forEach((d,n)=>{
+    let k=0,pr=0;
+    const rows=d.map(([i,m])=>{const r=RECIPES[i],v=check(r).v;k+=v[0]*m;pr+=v[1]*m;
+      return '<div class="item"><span class="nm" style="text-transform:none">'+(m===1?'':m+' × ')+esc(r.n)+'</span><span class="meta">'+round(v[0]*m)+' kcal · P '+round(v[1]*m)+' g</span></div>'}).join("");
+    tk+=k;tp+=pr;
+    h+='<div class="card"><h2>'+new Date(P.t+n*864e5).toLocaleDateString(undefined,{weekday:"long"})+'</h2>'+rows+'<div class="'+(Math.abs(k-S.goal)<=100?'ok':'meta')+'">Total '+round(k)+' kcal · P '+round(pr)+' g</div></div>';
+  });
+  const L=shopping(P);
+  h+='<p class="meta">Daily average: '+round(tk/7)+' kcal, '+round(tp/7)+' g protein. A number like 1.25 × means a bigger portion.</p>';
+  h+='<div class="card"><h2>Cook this week</h2>'+(L.cook.length?L.cook.map(([n,b])=>'<div class="item"><span class="nm" style="text-transform:none">'+esc(n)+'</span><span class="meta">'+b+' batch'+(b>1?'es':'')+'</span></div>').join(""):'<div class="empty">Your ready meals already cover this plan.</div>')+'</div>';
+  h+='<div class="card"><h2>Shopping list</h2>'+(L.buy.length||L.staple.length?L.buy.map(([n,a])=>'<div class="item"><span class="nm">'+esc(n)+'</span><span>'+fmt(n,a)+'</span></div>').join("")+L.staple.map(n=>'<div class="item"><span class="nm">'+esc(n)+'</span><span class="meta">staple</span></div>').join("")+'<div class="row" style="margin-top:10px"><button class="ghost" onclick="copyList()">Copy list</button></div>':'<div class="empty">You have everything for this plan.</div>')+'<p class="meta">Amounts already in your pantry and ready meals are subtracted.</p></div>';
+  return h;
+}
 function render(){
   S.meals=S.meals||[];S.pgoal=S.pgoal||100;
-  $("#app").innerHTML={pantry:vPantry,cook:vCook,today:vToday,backup:vBackup}[tab]();
-  $("#nav").innerHTML=[["pantry","Pantry"],["cook","Cook"],["today","Today"],["backup","Backup"]].map(([k,l])=>'<button class="'+(tab===k?"on":"")+'" onclick="go(\''+k+'\')">'+l+'</button>').join("");
+  $("#app").innerHTML={pantry:vPantry,cook:vCook,plan:vPlan,today:vToday,backup:vBackup}[tab]();
+  $("#nav").innerHTML=[["pantry","Pantry"],["cook","Cook"],["plan","Plan"],["today","Today"],["backup","Backup"]].map(([k,l])=>'<button class="'+(tab===k?"on":"")+'" onclick="go(\''+k+'\')">'+l+'</button>').join("");
   flash="";
 }
 function go(t){tab=t;flash="";render();window.scrollTo(0,0)}
