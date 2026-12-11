@@ -50,14 +50,14 @@ nav button.on{color:#fff;box-shadow:inset 0 3px 0 var(--butter)}
 <main id="app"></main>
 <nav id="nav"></nav>
 <script>
-// ---------- Food database: [name, unit, kcal]. g/ml = kcal per 100, pcs = kcal per piece, have = staple (no amount tracked)
+// ---------- Food database: [name, unit, kcal, protein g, carbs g, fat g]. g/ml = per 100, pcs = per piece, have = staple (no amount tracked)
 const FOODS=[
-["chicken breast","g",165],["minced beef","g",250],["eggs","pcs",70],["cottage cheese","g",98],["cheese","g",350],
-["milk","ml",50],["yogurt","g",60],["sour cream","g",190],["butter","g",717],["olive oil","ml",880],["sunflower oil","ml",880],
-["rice","g",360],["buckwheat","g",340],["pasta","g",350],["oats","g",370],["flour","g",364],["bread","g",250],["sugar","g",400],
-["potatoes","g",77],["onion","g",40],["garlic","g",149],["carrots","g",41],["tomatoes","g",18],["canned tomatoes","g",21],
-["cucumber","g",15],["bell pepper","g",26],["cabbage","g",25],["beetroot","g",43],["banana","pcs",100],["apple","pcs",80],
-["ketchup","g",100],["salt","have",0],["black pepper","have",0],["paprika","have",0]];
+["chicken breast","g",165,31,0,3.6],["minced beef","g",250,18,0,19],["eggs","pcs",70,6,0.5,5],["cottage cheese","g",98,11,3.4,4.3],["cheese","g",350,25,1.3,28],
+["milk","ml",50,3.3,4.8,2],["yogurt","g",60,3.5,4.7,3.3],["sour cream","g",190,2.5,3.5,18.5],["butter","g",717,0.9,0.1,81],["olive oil","ml",820,0,0,91],["sunflower oil","ml",820,0,0,91],
+["rice","g",360,7,79,0.6],["buckwheat","g",340,13,71,3.4],["pasta","g",350,12,72,1.5],["oats","g",370,13,60,7],["flour","g",364,10,76,1],["bread","g",250,8,49,3],["sugar","g",400,0,100,0],
+["potatoes","g",77,2,17,0.1],["onion","g",40,1.1,9,0.1],["garlic","g",149,6.4,33,0.5],["carrots","g",41,0.9,10,0.2],["tomatoes","g",18,0.9,3.9,0.2],["canned tomatoes","g",21,1,4,0.1],
+["cucumber","g",15,0.7,3.6,0.1],["bell pepper","g",26,1,6,0.3],["cabbage","g",25,1.3,5.8,0.1],["beetroot","g",43,1.6,10,0.2],["banana","pcs",100,1.2,25,0.4],["apple","pcs",80,0.4,21,0.3],
+["ketchup","g",100,1.2,25,0.1],["salt","have",0,0,0,0],["black pepper","have",0,0,0,0],["paprika","have",0,0,0,0]];
 // ---------- Starter recipes
 const RECIPES=[
 {n:"Fried chicken with rice",s:2,i:[["chicken breast",300],["rice",150],["sunflower oil",10],["onion",80],["salt",0],["black pepper",0]]},
@@ -78,9 +78,9 @@ let tab="pantry",flash="";
 const $=s=>document.querySelector(s);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
-const allFoods=()=>FOODS.concat(S.custom.map(c=>[c.name,c.unit,c.kcal]));
-const food=n=>{const f=allFoods().find(x=>x[0]===String(n).toLowerCase().trim());return f?{unit:f[1],kcal:f[2]}:null};
-const kcalOf=(n,a)=>{const f=food(n);if(!f||f.unit==="have")return 0;return f.unit==="pcs"?a*f.kcal:a/100*f.kcal};
+const allFoods=()=>FOODS.concat(S.custom.map(c=>[c.name,c.unit,c.kcal,c.p||0,c.c||0,c.f||0]));
+const food=n=>{const f=allFoods().find(x=>x[0]===String(n).toLowerCase().trim());return f?{unit:f[1],v:[f[2],f[3],f[4],f[5]]}:null};
+const nutri=(n,a)=>{const f=food(n);if(!f||f.unit==="have")return[0,0,0,0];const m=f.unit==="pcs"?a:a/100;return f.v.map(x=>x*m)};
 const unitOf=n=>{const f=food(n);return f?f.unit:"g"};
 const round=x=>Math.round(x);
 function fmt(n,a){const u=unitOf(n);if(u==="g"&&a>=1000)return +(a/1000).toFixed(2)+" kg";if(u==="ml"&&a>=1000)return +(a/1000).toFixed(2)+" l";return +(+a).toFixed(1)+" "+u}
@@ -88,35 +88,35 @@ function have(n){return S.inv[n]||0}
 
 // ---------- Recipe logic
 function check(r){
-  const short=[],ok=[];let kcal=0;
+  const short=[],ok=[];const T=[0,0,0,0];
   r.i.forEach(([n,a])=>{
-    const f=food(n);kcal+=kcalOf(n,a);
+    const f=food(n);nutri(n,a).forEach((x,j)=>T[j]+=x);
     if(f.unit==="have"){have(n)>0?ok.push(n):short.push(n+" (staple)");}
     else if(have(n)>=a)ok.push(n+" "+fmt(n,a));
     else short.push(n+": need "+fmt(n,a-have(n))+" more");
   });
-  return{short,ok,kcal:kcal/r.s,can:short.length===0};
+  return{short,ok,kcal:T[0]/r.s,v:T.map(x=>x/r.s),can:short.length===0};
 }
 function cook(idx){
   const r=RECIPES[idx],eat=parseFloat($("#eat"+idx).value);
   r.i.forEach(([n,a])=>{if(unitOf(n)!=="have")S.inv[n]=Math.max(0,have(n)-a)});
   Object.keys(S.inv).forEach(k=>{if(S.inv[k]<=0&&unitOf(k)!=="have")delete S.inv[k]});
-  if(eat>0){const d=today();(S.log[d]=S.log[d]||[]).push({n:r.n+(eat!==1?" ×"+eat:""),k:round(check(r).kcal*eat)})}
+  const v=check(r).v;if(eat>0){const d=today();(S.log[d]=S.log[d]||[]).push(entry(r.n+(eat!==1?" ×"+eat:""),v,eat))}
   S.meals=S.meals||[];
   const left=r.s-(eat>0?eat:0);
-  if(left>0){const m=S.meals.find(x=>x.n===r.n);if(m)m.p+=left;else S.meals.push({n:r.n,p:left,k:round(check(r).kcal)})}
+  if(left>0){const m=S.meals.find(x=>x.n===r.n);const mv={k:round(v[0]),pr:round(v[1]),ca:round(v[2]),fa:round(v[3])};if(m){m.p+=left;Object.assign(m,mv)}else S.meals.push(Object.assign({n:r.n,p:left},mv))}
   flash="Cooked "+r.n+". Pantry updated."+(left>0?" "+left+" portion"+(left>1?"s":"")+" saved under Ready meals.":"");save();render();
 }
 function eatMeal(i){
   const m=S.meals[i];if(!m)return;
-  const d=today();(S.log[d]=S.log[d]||[]).push({n:m.n,k:m.k});
+  const d=today();(S.log[d]=S.log[d]||[]).push({n:m.n,k:m.k,pr:m.pr||0,ca:m.ca||0,fa:m.fa||0});
   m.p-=1;if(m.p<=0)S.meals.splice(i,1);
   flash="Logged 1 portion of "+m.n+".";save();render();
 }
 function dropMeal(i){const m=S.meals[i];if(m&&confirm("Throw away "+m.p+" portion(s) of "+m.n+"?")){S.meals.splice(i,1);save();render()}}
 function vMeals(){
   const M=S.meals||[];
-  return '<div class="card"><h2>Ready meals ('+M.length+')</h2>'+(M.length?M.map((m,i)=>'<div class="item"><span class="nm" style="text-transform:none">'+esc(m.n)+'<br><span class="meta">'+m.p+' portion'+(m.p>1?'s':'')+' · '+m.k+' kcal each</span></span><button class="small" onclick="eatMeal('+i+')">Eat 1</button><button class="ghost small" aria-label="Throw away '+esc(m.n)+'" onclick="dropMeal('+i+')">×</button></div>').join(""):'<div class="empty">No cooked meals saved. When you cook, choose "Ate none" or fewer servings than the recipe makes.</div>')+'</div>';
+  return '<div class="card"><h2>Ready meals ('+M.length+')</h2>'+(M.length?M.map((m,i)=>'<div class="item"><span class="nm" style="text-transform:none">'+esc(m.n)+'<br><span class="meta">'+m.p+' portion'+(m.p>1?'s':'')+' · each '+m.k+' kcal'+(m.pr!==undefined?', P '+m.pr+' g, C '+m.ca+' g, F '+m.fa+' g':'')+'</span></span><button class="small" onclick="eatMeal('+i+')">Eat 1</button><button class="ghost small" aria-label="Throw away '+esc(m.n)+'" onclick="dropMeal('+i+')">×</button></div>').join(""):'<div class="empty">No cooked meals saved. When you cook, choose "Ate none" or fewer servings than the recipe makes.</div>')+'</div>';
 }
 
 // ---------- Pantry actions
@@ -131,7 +131,7 @@ function addItem(){
   if(!f){
     const k=parseFloat($("#ak").value);
     if(!(k>=0))return setMsg("New food: enter its calories ("+(base==="pcs"?"per piece":"per 100 "+base)+").");
-    S.custom.push({name:n,unit:base,kcal:k});
+    S.custom.push({name:n,unit:base,kcal:k,p:parseFloat($("#ap").value)||0,c:parseFloat($("#ac").value)||0,f:parseFloat($("#af").value)||0});
   }
   S.inv[n]=have(n)+amt;flash="Added "+fmt(n,amt)+" "+n+".";save();render();
 }
@@ -148,7 +148,7 @@ function nameInput(){
 function addLog(){
   const n=$("#ln").value.trim(),k=parseFloat($("#lk").value);
   if(!n||!(k>=0))return;
-  const d=today();(S.log[d]=S.log[d]||[]).push({n,k:round(k)});save();render();
+  const d=today();(S.log[d]=S.log[d]||[]).push({n,k:round(k),pr:round(parseFloat($("#lp").value)||0),ca:0,fa:0});save();render();
 }
 function delLog(i){S.log[today()].splice(i,1);save();render()}
 function setGoal(v){v=parseFloat(v);if(v>0){S.goal=v;save();render()}}
@@ -174,7 +174,7 @@ function vPantry(){
   '<label for="an">Product</label><input id="an" list="foods" autocomplete="off" oninput="nameInput()" placeholder="e.g. chicken breast"><datalist id="foods">'+opts+'</datalist>'+
   '<div class="row"><div><label for="aa">Amount</label><input id="aa" type="number" inputmode="decimal" min="0" step="any" placeholder="400"></div>'+
   '<div><label for="au">Unit</label><select id="au"><option>g</option><option>kg</option><option>ml</option><option>l</option><option>pcs</option></select></div></div>'+
-  '<div id="newfood" style="display:none"><label for="ak">Calories (new food: per 100 g/ml, or per piece)</label><input id="ak" type="number" inputmode="decimal" min="0" step="any"></div>'+
+  '<div id="newfood" style="display:none"><label for="ak">Calories (new food: per 100 g/ml, or per piece)</label><input id="ak" type="number" inputmode="decimal" min="0" step="any"><div class="row"><div><label for="ap">Protein g</label><input id="ap" type="number" inputmode="decimal" min="0" step="any"></div><div><label for="ac">Carbs g</label><input id="ac" type="number" inputmode="decimal" min="0" step="any"></div><div><label for="af">Fat g</label><input id="af" type="number" inputmode="decimal" min="0" step="any"></div></div></div>'+
   '<div class="row" style="margin-top:12px"><button onclick="addItem()">Add to pantry</button></div><div class="msg" id="msg" role="status">'+esc(flash)+'</div></div>'+
   '<div class="card"><h2>In stock ('+names.length+')</h2>'+
   (names.length?names.map(n=>{const u=unitOf(n);const st=u==="have";
@@ -186,18 +186,23 @@ function vCook(){
   const list=RECIPES.map((r,i)=>({r,i,c:check(r)})).sort((a,b)=>(b.c.can-a.c.can)||(a.c.short.length-b.c.short.length));
   return '<h1>What can I cook?</h1><div class="msg" role="status" style="color:var(--pine-d)">'+esc(flash)+'</div>'+vMeals()+'<h2>Recipes</h2>'+list.map(({r,i,c})=>{
     let eatOpts='';for(let k=1;k<=r.s;k++)eatOpts+='<option value="'+k+'">Ate '+k+' of '+r.s+' servings</option>';eatOpts+='<option value="0">Ate none (save as ready meal)</option>';
-    return '<div class="card"><h2>'+esc(r.n)+'</h2><div class="meta">'+r.s+' serving'+(r.s>1?'s':'')+' · about '+round(c.kcal)+' kcal each</div>'+
+    return '<div class="card"><h2>'+esc(r.n)+'</h2><div class="meta">'+r.s+' serving'+(r.s>1?'s':'')+' · each about '+round(c.kcal)+' kcal, P '+round(c.v[1])+' g, C '+round(c.v[2])+' g, F '+round(c.v[3])+' g</div>'+
     '<div class="chips">'+c.ok.map(t=>'<span class="chip">'+esc(t)+'</span>').join("")+c.short.map(t=>'<span class="chip short">'+esc(t)+'</span>').join("")+'</div>'+
     (c.can?'<div class="row"><select id="eat'+i+'" aria-label="Servings eaten">'+eatOpts+'</select><button class="fix" onclick="cook('+i+')">Cooked it</button></div>':'<div class="meta">Missing '+c.short.length+' item'+(c.short.length>1?'s':'')+'.</div>')+'</div>'}).join("");
 }
+const entry=(n,v,m)=>({n,k:round(v[0]*m),pr:round(v[1]*m),ca:round(v[2]*m),fa:round(v[3]*m)});
+function setPGoal(v){v=parseFloat(v);if(v>0){S.pgoal=v;save();render()}}
 function vToday(){
-  const L=S.log[today()]||[],tot=L.reduce((a,x)=>a+x.k,0),pct=Math.min(100,tot/S.goal*100),left=S.goal-tot;
+  const L=S.log[today()]||[],sum=f=>L.reduce((a,x)=>a+(x[f]||0),0),tot=sum("k"),pr=sum("pr"),ca=sum("ca"),fa=sum("fa");
+  const left=S.goal-tot,pct=Math.min(100,tot/S.goal*100),ppct=Math.min(100,pr/S.pgoal*100);
   return '<h1>Today</h1><div class="card"><div class="big">'+tot+' <span class="meta" style="font-size:1rem;font-weight:400">of '+S.goal+' kcal</span></div>'+
   '<div class="bar'+(left<0?' over':'')+'"><i style="width:'+pct+'%"></i></div><div class="'+(left>=0?'ok':'')+'">'+(left>=0?left+' kcal left':(-left)+' kcal over')+'</div>'+
-  '<label for="goal">Daily goal (kcal)</label><input id="goal" type="number" inputmode="numeric" value="'+S.goal+'" onchange="setGoal(this.value)"></div>'+
-  '<div class="card"><h2>Eaten today</h2>'+(L.length?L.map((x,i)=>'<div class="item"><span class="nm" style="text-transform:none">'+esc(x.n)+'</span><span>'+x.k+' kcal</span><button class="ghost small" aria-label="Remove entry" onclick="delLog('+i+')">×</button></div>').join(""):'<div class="empty">Nothing logged. Cook a recipe or add something below.</div>')+'</div>'+
-  '<div class="card"><h2>Add something else</h2><div class="row"><input id="ln" placeholder="What" aria-label="What you ate"><input id="lk" type="number" inputmode="numeric" placeholder="kcal" aria-label="Calories" style="max-width:100px"></div><div class="row" style="margin-top:10px"><button onclick="addLog()">Add to today</button></div></div>'+
-  '<p class="meta">Calories are estimates (about ±10–15%). The goal is a number you set yourself.</p>';
+  '<div style="margin-top:16px"><b>Protein '+pr+' g</b> <span class="meta">of '+S.pgoal+' g</span></div><div class="bar"><i style="width:'+ppct+'%"></i></div>'+
+  '<div class="meta">Carbs '+ca+' g · Fat '+fa+' g</div>'+
+  '<div class="row"><div><label for="goal">Calorie goal</label><input id="goal" type="number" inputmode="numeric" value="'+S.goal+'" onchange="setGoal(this.value)"></div><div><label for="pgoal">Protein goal (g)</label><input id="pgoal" type="number" inputmode="numeric" value="'+S.pgoal+'" onchange="setPGoal(this.value)"></div></div></div>'+
+  '<div class="card"><h2>Eaten today</h2>'+(L.length?L.map((x,i)=>'<div class="item"><span class="nm" style="text-transform:none">'+esc(x.n)+'</span><span>'+x.k+' kcal'+(x.pr?' · P '+x.pr+' g':'')+'</span><button class="ghost small" aria-label="Remove entry" onclick="delLog('+i+')">×</button></div>').join(""):'<div class="empty">Nothing logged. Cook a recipe or add something below.</div>')+'</div>'+
+  '<div class="card"><h2>Add something else</h2><div class="row"><input id="ln" placeholder="What" aria-label="What you ate"><input id="lk" type="number" inputmode="numeric" placeholder="kcal" aria-label="Calories" style="max-width:100px"><input id="lp" type="number" inputmode="numeric" placeholder="protein g" aria-label="Protein in grams" style="max-width:110px"></div><div class="row" style="margin-top:10px"><button onclick="addLog()">Add to today</button></div></div>'+
+  '<p class="meta">Nutrition values are estimates (about ±10–15%). Goals are numbers you set yourself.</p>';
 }
 function vBackup(){
   return '<h1>Backup</h1><div class="msg" role="status" style="color:var(--pine-d)">'+esc(flash)+'</div><div class="card"><p class="meta" style="margin-top:0">Your data lives only in this browser on this phone. Save a backup file now and then.</p>'+
@@ -206,7 +211,7 @@ function vBackup(){
   '<div class="row" style="margin-top:16px"><button class="ghost" onclick="resetAll()">Delete all data</button></div></div>';
 }
 function render(){
-  S.meals=S.meals||[];
+  S.meals=S.meals||[];S.pgoal=S.pgoal||100;
   $("#app").innerHTML={pantry:vPantry,cook:vCook,today:vToday,backup:vBackup}[tab]();
   $("#nav").innerHTML=[["pantry","Pantry"],["cook","Cook"],["today","Today"],["backup","Backup"]].map(([k,l])=>'<button class="'+(tab===k?"on":"")+'" onclick="go(\''+k+'\')">'+l+'</button>').join("");
   flash="";
