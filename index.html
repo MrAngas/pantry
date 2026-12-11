@@ -102,7 +102,21 @@ function cook(idx){
   r.i.forEach(([n,a])=>{if(unitOf(n)!=="have")S.inv[n]=Math.max(0,have(n)-a)});
   Object.keys(S.inv).forEach(k=>{if(S.inv[k]<=0&&unitOf(k)!=="have")delete S.inv[k]});
   if(eat>0){const d=today();(S.log[d]=S.log[d]||[]).push({n:r.n+(eat!==1?" ×"+eat:""),k:round(check(r).kcal*eat)})}
-  flash="Cooked "+r.n+". Pantry updated.";save();render();
+  S.meals=S.meals||[];
+  const left=r.s-(eat>0?eat:0);
+  if(left>0){const m=S.meals.find(x=>x.n===r.n);if(m)m.p+=left;else S.meals.push({n:r.n,p:left,k:round(check(r).kcal)})}
+  flash="Cooked "+r.n+". Pantry updated."+(left>0?" "+left+" portion"+(left>1?"s":"")+" saved under Ready meals.":"");save();render();
+}
+function eatMeal(i){
+  const m=S.meals[i];if(!m)return;
+  const d=today();(S.log[d]=S.log[d]||[]).push({n:m.n,k:m.k});
+  m.p-=1;if(m.p<=0)S.meals.splice(i,1);
+  flash="Logged 1 portion of "+m.n+".";save();render();
+}
+function dropMeal(i){const m=S.meals[i];if(m&&confirm("Throw away "+m.p+" portion(s) of "+m.n+"?")){S.meals.splice(i,1);save();render()}}
+function vMeals(){
+  const M=S.meals||[];
+  return '<div class="card"><h2>Ready meals ('+M.length+')</h2>'+(M.length?M.map((m,i)=>'<div class="item"><span class="nm" style="text-transform:none">'+esc(m.n)+'<br><span class="meta">'+m.p+' portion'+(m.p>1?'s':'')+' · '+m.k+' kcal each</span></span><button class="small" onclick="eatMeal('+i+')">Eat 1</button><button class="ghost small" aria-label="Throw away '+esc(m.n)+'" onclick="dropMeal('+i+')">×</button></div>').join(""):'<div class="empty">No cooked meals saved. When you cook, choose "Ate none" or fewer servings than the recipe makes.</div>')+'</div>';
 }
 
 // ---------- Pantry actions
@@ -170,8 +184,8 @@ function vPantry(){
 }
 function vCook(){
   const list=RECIPES.map((r,i)=>({r,i,c:check(r)})).sort((a,b)=>(b.c.can-a.c.can)||(a.c.short.length-b.c.short.length));
-  return '<h1>What can I cook?</h1><div class="msg" role="status" style="color:var(--pine-d)">'+esc(flash)+'</div>'+list.map(({r,i,c})=>{
-    let eatOpts='';for(let k=1;k<=r.s;k++)eatOpts+='<option value="'+k+'">Ate '+k+' of '+r.s+' servings</option>';eatOpts+='<option value="0">Ate none (meal prep)</option>';
+  return '<h1>What can I cook?</h1><div class="msg" role="status" style="color:var(--pine-d)">'+esc(flash)+'</div>'+vMeals()+'<h2>Recipes</h2>'+list.map(({r,i,c})=>{
+    let eatOpts='';for(let k=1;k<=r.s;k++)eatOpts+='<option value="'+k+'">Ate '+k+' of '+r.s+' servings</option>';eatOpts+='<option value="0">Ate none (save as ready meal)</option>';
     return '<div class="card"><h2>'+esc(r.n)+'</h2><div class="meta">'+r.s+' serving'+(r.s>1?'s':'')+' · about '+round(c.kcal)+' kcal each</div>'+
     '<div class="chips">'+c.ok.map(t=>'<span class="chip">'+esc(t)+'</span>').join("")+c.short.map(t=>'<span class="chip short">'+esc(t)+'</span>').join("")+'</div>'+
     (c.can?'<div class="row"><select id="eat'+i+'" aria-label="Servings eaten">'+eatOpts+'</select><button class="fix" onclick="cook('+i+')">Cooked it</button></div>':'<div class="meta">Missing '+c.short.length+' item'+(c.short.length>1?'s':'')+'.</div>')+'</div>'}).join("");
@@ -192,6 +206,7 @@ function vBackup(){
   '<div class="row" style="margin-top:16px"><button class="ghost" onclick="resetAll()">Delete all data</button></div></div>';
 }
 function render(){
+  S.meals=S.meals||[];
   $("#app").innerHTML={pantry:vPantry,cook:vCook,today:vToday,backup:vBackup}[tab]();
   $("#nav").innerHTML=[["pantry","Pantry"],["cook","Cook"],["today","Today"],["backup","Backup"]].map(([k,l])=>'<button class="'+(tab===k?"on":"")+'" onclick="go(\''+k+'\')">'+l+'</button>').join("");
   flash="";
