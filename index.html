@@ -10,7 +10,7 @@
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 0 calc(72px + env(safe-area-inset-bottom))}
-main{max-width:560px;margin:0 auto;padding:16px}
+main{max-width:560px;margin:0 auto;padding:54px 16px 16px}
 h1{font-size:1.5rem;margin:4px 0 14px;letter-spacing:-.01em}
 h2{font-size:1.05rem;margin:0 0 8px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
@@ -43,10 +43,18 @@ nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--pine-d)
 nav button{flex:1;background:none;border-radius:0;padding:15px 4px;color:#BBD3CA;font-size:.95rem}
 nav button.on{color:#fff;box-shadow:inset 0 3px 0 var(--butter)}
 .empty{color:var(--mute);padding:6px 0}
+#lang{position:fixed;top:calc(10px + env(safe-area-inset-top));right:14px;z-index:5}
+.sw{position:relative;display:flex;width:84px;height:34px;padding:0;border-radius:17px;background:#DDE5E0;border:1px solid var(--line);overflow:hidden}
+.sw span{flex:1;z-index:1;line-height:32px;font-size:.85rem;font-weight:700;color:var(--mute);text-align:center}
+.sw i{position:absolute;top:2px;left:2px;width:38px;height:28px;border-radius:14px;background:var(--pine);transition:transform .2s}
+#lang.lt .sw i{transform:translateX(40px)}
+#lang.en .sw span:first-child,#lang.lt .sw span:last-child{color:#fff}
+@media (prefers-reduced-motion:reduce){.sw i{transition:none}}
 @media (prefers-reduced-motion:no-preference){.bar i{transition:width .3s}}
 </style>
 </head>
 <body>
+<div id="lang"><button class="sw" onclick="setLang(S.lang==='lt'?'en':'lt')" aria-label="Language / Kalba"><span>EN</span><span>LT</span><i></i></button></div>
 <main id="app"></main>
 <nav id="nav"></nav>
 <script>
@@ -77,6 +85,8 @@ const RECIPES=[
 let S={inv:{},custom:[],log:{},goal:1800};
 try{const r=localStorage.getItem("pantry-v1");if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
 function save(){try{localStorage.setItem("pantry-v1",JSON.stringify(S))}catch(e){}}
+if(!S.lang)S.lang=(navigator.language||"").toLowerCase().startsWith("lt")?"lt":"en";
+function setLang(l){S.lang=l;save();render()}
 let tab="pantry",flash="";
 const $=s=>document.querySelector(s);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -116,7 +126,7 @@ function eatMeal(i){
   m.p-=1;if(m.p<=0)S.meals.splice(i,1);
   flash="Logged 1 portion of "+m.n+".";save();render();
 }
-function dropMeal(i){const m=S.meals[i];if(m&&confirm("Throw away "+m.p+" portion(s) of "+m.n+"?")){S.meals.splice(i,1);save();render()}}
+function dropMeal(i){const m=S.meals[i];if(m&&confirm(S.lang==="lt"?"Išmesti "+m.p+" porc.: "+tr(m.n)+"?":"Throw away "+m.p+" portion(s) of "+m.n+"?")){S.meals.splice(i,1);save();render()}}
 function vMeals(){
   const M=S.meals||[];
   return '<div class="card"><h2>Ready meals ('+M.length+')</h2>'+(M.length?M.map((m,i)=>'<div class="item"><span class="nm" style="text-transform:none">'+esc(m.n)+'<br><span class="meta">'+m.p+' portion'+(m.p>1?'s':'')+' · each '+m.k+' kcal'+(m.pr!==undefined?', P '+m.pr+' g, C '+m.ca+' g, F '+m.fa+' g':'')+'</span></span><button class="small" onclick="eatMeal('+i+')">Eat 1</button><button class="ghost small" aria-label="Throw away '+esc(m.n)+'" onclick="dropMeal('+i+')">×</button></div>').join(""):'<div class="empty">No cooked meals saved. When you cook, choose "Ate none" or fewer servings than the recipe makes.</div>')+'</div>';
@@ -124,7 +134,7 @@ function vMeals(){
 
 // ---------- Pantry actions
 function addItem(){
-  const n=$("#an").value.trim().toLowerCase(),a=parseFloat($("#aa").value),u=$("#au").value;
+  const n=key($("#an").value),a=parseFloat($("#aa").value),u=$("#au").value;
   if(!n)return setMsg("Enter a product name.");
   const f=food(n);
   if(f&&f.unit==="have"){S.inv[n]=1;save();flash=n+" marked as in stock.";return render()}
@@ -140,9 +150,9 @@ function addItem(){
 }
 function setQty(n,v){v=parseFloat(v);if(!(v>0))delete S.inv[n];else S.inv[n]=v;save();render()}
 function step(n,dir){const u=unitOf(n);setQty(n,Math.max(0,have(n)+dir*(u==="pcs"?1:100)))}
-function setMsg(t){$("#msg").textContent=t}
+function setMsg(t){$("#msg").textContent=tr(t)}
 function nameInput(){
-  const f=food($("#an").value);
+  const f=food(key($("#an").value));
   if(f&&f.unit!=="have")$("#au").value=f.unit;
   $("#newfood").style.display=(!f&&$("#an").value.trim())?"block":"none";
 }
@@ -167,12 +177,12 @@ function importData(e){
   r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.inv)throw 0;S=Object.assign({inv:{},custom:[],log:{},goal:1800},d);save();flash="Backup restored.";render()}catch(x){flash="That file is not a valid Pantry backup."; render()}};
   r.readAsText(f);
 }
-function resetAll(){if(confirm("Delete all pantry data on this device?")){S={inv:{},custom:[],log:{},goal:1800};save();flash="All data deleted.";render()}}
+function resetAll(){if(confirm(tr("Delete all pantry data on this device?"))){S={inv:{},custom:[],log:{},goal:1800};save();flash="All data deleted.";render()}}
 
 // ---------- Views
 function vPantry(){
   const names=Object.keys(S.inv).sort();
-  const opts=allFoods().map(f=>'<option value="'+esc(f[0])+'">').join("");
+  const opts=allFoods().map(f=>'<option value="'+esc(dn(f[0]))+'">').join("");
   return '<h1>Pantry</h1><div class="card"><h2>Add what you bought</h2>'+
   '<label for="an">Product</label><input id="an" list="foods" autocomplete="off" oninput="nameInput()" placeholder="e.g. chicken breast"><datalist id="foods">'+opts+'</datalist>'+
   '<div class="row"><div><label for="aa">Amount</label><input id="aa" type="number" inputmode="decimal" min="0" step="any" placeholder="400"></div>'+
@@ -212,6 +222,54 @@ function vBackup(){
   '<div class="row"><button onclick="exportData()">Save backup file</button></div>'+
   '<label for="imp">Restore from backup file</label><input id="imp" type="file" accept="application/json" onchange="importData(event)">'+
   '<div class="row" style="margin-top:16px"><button class="ghost" onclick="resetAll()">Delete all data</button></div></div>';
+}
+// ---------- Language (English / Lithuanian)
+const FOOD_LT={"chicken breast":"vištienos krūtinėlė","minced beef":"maltos jautienos faršas","eggs":"kiaušiniai","cottage cheese":"varškė","cheese":"sūris","milk":"pienas","yogurt":"jogurtas","sour cream":"grietinė","butter":"sviestas","olive oil":"alyvuogių aliejus","sunflower oil":"saulėgrąžų aliejus","rice":"ryžiai","buckwheat":"grikiai","pasta":"makaronai","oats":"avižos","flour":"miltai","bread":"duona","sugar":"cukrus","potatoes":"bulvės","onion":"svogūnas","garlic":"česnakai","carrots":"morkos","tomatoes":"pomidorai","canned tomatoes":"konservuoti pomidorai","cucumber":"agurkas","bell pepper":"paprika","cabbage":"kopūstai","beetroot":"burokėliai","banana":"bananas","apple":"obuolys","ketchup":"kečupas","salt":"druska","black pepper":"juodieji pipirai","paprika":"paprikos milteliai","black beans":"juodosios pupelės","tortillas":"tortilijos","corn":"kukurūzai","salsa":"salsa","lettuce":"salotos","avocado":"avokadas","cumin":"kmynai","chili powder":"čili milteliai"};
+const INV={};Object.keys(FOOD_LT).forEach(k=>INV[FOOD_LT[k]]=k);
+const key=x=>{x=x.trim().toLowerCase();return INV[x]||x};
+const dn=n=>S.lang==="lt"?(FOOD_LT[n]||n):n;
+const LT=Object.assign({},FOOD_LT,{
+"Beef burrito bowl":"Jautienos burito dubenėlis","Chicken burrito":"Vištienos burito","Beef tacos":"Jautienos tako","Chicken, rice and beans":"Višta su ryžiais ir pupelėmis","Chili con carne":"Čili con carne","Chicken fajita rice":"Vištienos fachitos su ryžiais","Huevos rancheros":"Huevos rancheros","Chicken avocado salad":"Vištienos ir avokado salotos","Fried chicken with rice":"Keptos vištienos su ryžiais","Beef and potato skillet":"Jautiena su bulvėmis keptuvėje","Cottage cheese with cucumber":"Varškė su agurku","Banana oatmeal":"Avižinė košė su bananu",
+"Pantry":"Sandėlis","Cook":"Gaminti","Plan":"Planas","Today":"Šiandien","Backup":"Kopija",
+"Add what you bought":"Pridėkite, ką nusipirkote","Product":"Produktas","Amount":"Kiekis","Unit":"Vienetas","e.g. ":"pvz., ",
+"Calories (new food: per 100 g/ml, or per piece)":"Kalorijos (naujas maistas: 100 g/ml arba vienetui)","Protein g":"Baltymai, g","Carbs g":"Angliavandeniai, g","Fat g":"Riebalai, g",
+"Add to pantry":"Pridėti į sandėlį","In stock":"Turima","in stock":"turima",
+"Nothing yet. Add your first product above. Salt, pepper and paprika count as staples: just type the name.":"Kol kas tuščia. Pridėkite pirmą produktą aukščiau. Druska, pipirai ir paprika laikomi prieskoniais – tiesiog įveskite pavadinimą.",
+"Less ":"Mažiau: ","More ":"Daugiau: ","Remove entry":"Pašalinti įrašą","Remove ":"Pašalinti: ","Amount of ":"Kiekis: ",
+"Enter a product name.":"Įveskite produkto pavadinimą.","Enter an amount above 0.":"Įveskite kiekį, didesnį už 0."," is counted in ":" skaičiuojamas vienetais: ",". Choose ":". Pasirinkite "," or kg":" arba kg"," or l":" arba l",
+"New food: enter its calories (":"Naujas maistas: įveskite kalorijas (","per piece":"vienetui","per 100 ":"kiekvienam 100 ","pcs":"vnt.",
+"Added ":"Pridėta: "," marked as in stock.":" pažymėta kaip turima.","Cooked it":"Išviriau","Cooked ":"Išvirta: ",". Pantry updated.":". Sandėlis atnaujintas.",
+" portions saved under Ready meals.":" porcijos įrašytos į paruoštus patiekalus."," portion saved under Ready meals.":" porcija įrašyta į paruoštus patiekalus.","Logged 1 portion of ":"Įrašyta 1 porcija: ",
+"Backup restored.":"Kopija atkurta.","That file is not a valid Pantry backup.":"Šis failas nėra tinkama kopija.","All data deleted.":"Visi duomenys ištrinti.","Delete all pantry data on this device?":"Ištrinti visus sandėlio duomenis šiame įrenginyje?",
+"Shopping list copied.":"Pirkinių sąrašas nukopijuotas.","Could not copy. Select the list and copy it by hand.":"Nepavyko nukopijuoti. Pažymėkite sąrašą ir nukopijuokite rankiniu būdu.",
+"What can I cook?":"Ką galiu gaminti?","Ready meals":"Paruošti patiekalai","Recipes":"Receptai",
+"No cooked meals saved. When you cook, choose \"Ate none\" or fewer servings than the recipe makes.":"Paruoštų patiekalų nėra. Gamindami pasirinkite „Nieko nesuvalgyta“ arba mažiau porcijų, nei sudaro receptas.",
+"Eat 1":"Suvalgyti 1","Throw away ":"Išmesti: ",": need ":": reikia dar "," more":"","(staple)":"(prieskonis)","staple":"prieskonis",
+" servings":" porcijos"," serving":" porcija"," portions":" porcijos"," portion":" porcija"," · each about ":" · viena porcija ≈ "," · each ":" · viena porcija: ",
+"Ate none (save as ready meal)":"Nieko nesuvalgyta (išsaugoti kaip paruoštą patiekalą)","Ate ":"Suvalgyta "," of ":" iš ","Servings eaten":"Suvalgytos porcijos",
+"Missing ":"Trūksta "," items.":" prod."," item.":" prod.",
+"Week plan":"Savaitės planas","Picks meals from your recipes for 7 days, aiming at ":"Parenka patiekalus iš jūsų receptų 7 dienoms, siekiant "," kcal and ":" kcal ir ",
+" g protein a day. Change the goals on the Today tab first if needed.":" g baltymų per dieną. Jei reikia, pirmiausia pakeiskite tikslus skirtuke „Šiandien“.",
+"Make a plan":"Sudaryti planą","Make a new plan":"Sudaryti naują planą","Total ":"Iš viso ","Daily average: ":"Dienos vidurkis: ",
+" g protein. A number like 1.25 × means a bigger portion.":" g baltymų. Skaičius, pavyzdžiui, 1,25 ×, reiškia didesnę porciją.",
+"Cook this week":"Gaminti šią savaitę"," batches":" partijos"," batch":" partija","Your ready meals already cover this plan.":"Paruošti patiekalai jau padengia šį planą.",
+"Shopping list":"Pirkinių sąrašas","You have everything for this plan.":"Šiam planui turite viską.","Copy list":"Kopijuoti sąrašą","Amounts already in your pantry and ready meals are subtracted.":"Kiekiai, kuriuos jau turite sandėlyje ir paruoštuose patiekaluose, atimami.",
+" kcal left":" kcal liko"," kcal over":" kcal viršyta","Protein goal (g)":"Baltymų tikslas (g)","Calorie goal":"Kalorijų tikslas","Protein in grams":"Baltymai gramais","Protein ":"Baltymai ","Carbs ":"Angliavandeniai "," · Fat ":" · Riebalai ",
+"Eaten today":"Šiandien suvalgyta","Nothing logged. Cook a recipe or add something below.":"Nieko neįrašyta. Pagaminkite receptą arba pridėkite ką nors žemiau.","Add something else":"Pridėti ką nors kita","What you ate":"Ką valgėte","What":"Kas","Calories":"Kalorijos","protein g":"baltymai g","Add to today":"Pridėti prie šiandienos",
+"Nutrition values are estimates (about ±10–15%). Goals are numbers you set yourself.":"Maistinė vertė yra apytikslė (apie ±10–15 %). Tikslus nusistatote patys.",
+"Your data lives only in this browser on this phone. Save a backup file now and then.":"Jūsų duomenys saugomi tik šioje naršyklėje šiame telefone. Retkarčiais išsaugokite atsarginę kopiją.",
+"Save backup file":"Išsaugoti atsarginę kopiją","Restore from backup file":"Atkurti iš atsarginės kopijos","Delete all data":"Ištrinti visus duomenis",
+"P ":"B ","C ":"A ","F ":"R "});
+let RX=null;
+function tr(s){
+  if(!RX){const e=k=>k.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+    RX=new RegExp(Object.keys(LT).sort((a,b)=>b.length-a.length).map(k=>(/^\p{L}/u.test(k)?"(?<!\\p{L})":"")+e(k)+(/\p{L}$/u.test(k)?"(?!\\p{L})":"")).join("|"),"gu")}
+  return s.replace(RX,m=>LT[m]!==undefined?LT[m]:m);
+}
+function trNode(root){
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;
+  while(n=w.nextNode()){if(n.nodeValue.trim())n.nodeValue=tr(n.nodeValue)}
+  root.querySelectorAll("[placeholder],[aria-label]").forEach(el=>["placeholder","aria-label"].forEach(a=>{if(el.hasAttribute(a))el.setAttribute(a,tr(el.getAttribute(a)))}));
 }
 // ---------- Weekly planner
 const BREAKFAST=new Set(["Banana oatmeal","Huevos rancheros","Cottage cheese with cucumber"]);
@@ -253,7 +311,7 @@ function vPlan(){
     const rows=d.map(([i,m])=>{const r=RECIPES[i],v=check(r).v;k+=v[0]*m;pr+=v[1]*m;
       return '<div class="item"><span class="nm" style="text-transform:none">'+(m===1?'':m+' × ')+esc(r.n)+'</span><span class="meta">'+round(v[0]*m)+' kcal · P '+round(v[1]*m)+' g</span></div>'}).join("");
     tk+=k;tp+=pr;
-    h+='<div class="card"><h2>'+new Date(P.t+n*864e5).toLocaleDateString(undefined,{weekday:"long"})+'</h2>'+rows+'<div class="'+(Math.abs(k-S.goal)<=100?'ok':'meta')+'">Total '+round(k)+' kcal · P '+round(pr)+' g</div></div>';
+    h+='<div class="card"><h2>'+new Date(P.t+n*864e5).toLocaleDateString(S.lang==="lt"?"lt-LT":undefined,{weekday:"long"})+'</h2>'+rows+'<div class="'+(Math.abs(k-S.goal)<=100?'ok':'meta')+'">Total '+round(k)+' kcal · P '+round(pr)+' g</div></div>';
   });
   const L=shopping(P);
   h+='<p class="meta">Daily average: '+round(tk/7)+' kcal, '+round(tp/7)+' g protein. A number like 1.25 × means a bigger portion.</p>';
@@ -265,6 +323,8 @@ function render(){
   S.meals=S.meals||[];S.pgoal=S.pgoal||100;
   $("#app").innerHTML={pantry:vPantry,cook:vCook,plan:vPlan,today:vToday,backup:vBackup}[tab]();
   $("#nav").innerHTML=[["pantry","Pantry"],["cook","Cook"],["plan","Plan"],["today","Today"],["backup","Backup"]].map(([k,l])=>'<button class="'+(tab===k?"on":"")+'" onclick="go(\''+k+'\')">'+l+'</button>').join("");
+  if(S.lang==="lt"){trNode($("#app"));trNode($("#nav"))}
+  $("#lang").className=S.lang;document.documentElement.lang=S.lang;
   flash="";
 }
 function go(t){tab=t;flash="";render();window.scrollTo(0,0)}
