@@ -307,7 +307,7 @@ function shopping(P){
   return{buy,staple:[...staple],cook};
 }
 function copyList(){
-  const L=shopping(S.plan),t=L.buy.map(([n,a])=>n+": "+fmt(n,a)).concat(L.staple.map(n=>n+" (staple)")).join("\n");
+  const L=shopping(S.plan),t0=L.buy.map(([n,a])=>n+": "+fmt(n,a)).concat(L.staple.map(n=>n+" (staple)")).join("\n"),t=S.lang==="lt"?tr(t0):t0;
   try{navigator.clipboard.writeText(t);flash="Shopping list copied."}catch(e){flash="Could not copy. Select the list and copy it by hand."}render();
 }
 function vPlan(){
